@@ -19,7 +19,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<RewriteResult | null>(null);
 
-  const handleRewrite = async (text: string, level: string) => {
+  const handleRewrite = async (text: string, level: string, image?: string) => {
     setIsLoading(true);
     setResult(null);
 
@@ -27,7 +27,7 @@ export default function Home() {
       const response = await fetch('/api/rewrite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, level }),
+        body: JSON.stringify({ text, level, image }),
       });
 
       if (!response.ok) throw new Error('Failed to rewrite text');

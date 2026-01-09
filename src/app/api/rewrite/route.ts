@@ -16,10 +16,10 @@ const RewriteSchema = z.object({
 
 export async function POST(req: Request) {
     try {
-        const { text, level } = await req.json();
+        const { text, level, image } = await req.json();
 
-        if (!text || !level) {
-            return new Response('Missing text or level', { status: 400 });
+        if ((!text && !image) || !level) {
+            return new Response('Missing text/image or level', { status: 400 });
         }
 
         // Map Eiken Grade to CEFR Level
@@ -33,12 +33,13 @@ export async function POST(req: Request) {
 
         const cefrLevel = levelMap[level] || 'B1'; // Default to B1 if unknown
 
-        const systemPrompt = `あなたはプロの英語教師です。入力された英文を、指定された【CEFRレベル: ${cefrLevel}】の語彙と文法制限に合わせてリライトしてください。
+        const systemPrompt = `あなたはプロの英語教師です。入力された【テキスト】または【画像内の英文】を、指定された【CEFRレベル: ${cefrLevel}】の語彙と文法制限に合わせてリライトしてください。
 
 # ルール
-1. 内容（Meaning）は維持し、難易度（Complexity）のみを変更すること。
-2. 指定されたCEFRレベルで一般的に使われる単語を使用すること（例: ${cefrLevel}ならOxford 3000の${cefrLevel}レベル単語などを優先）。
-3. 以下のJSONフォーマットで返してください:
+1. 画像が提供された場合は、まず画像内の英文を読み取ってください（OCR）。その後、その英文をリライトしてください。
+2. 内容（Meaning）は維持し、難易度（Complexity）のみを変更すること。
+3. 指定されたCEFRレベルで一般的に使われる単語を使用すること（例: ${cefrLevel}ならOxford 3000の${cefrLevel}レベル単語などを優先）。
+4. 以下のJSONフォーマットで返してください:
 {
   "rewrittenText": "リライト後の英文",
   "vocabularyPoints": [
@@ -52,11 +53,20 @@ export async function POST(req: Request) {
   "explanation": "リライトのポイント（例：一文が長かったので2つに分け、関係代名詞を避けました）"
 }`;
 
+        const content: any[] = [];
+        if (text) content.push({ type: 'text', text: `Original Text:\n${text}` });
+        if (image) content.push({ type: 'image', image: image });
+
         const result = await generateObject({
             model: google('gemini-2.5-flash'),
             schema: RewriteSchema,
             system: systemPrompt,
-            prompt: `Original Text:\n${text}`,
+            messages: [
+                {
+                    role: 'user',
+                    content: content,
+                },
+            ],
         });
 
         return Response.json(result.object);
